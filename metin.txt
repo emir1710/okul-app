@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Okul Asistanın — Ders & Ödev Takip</title>
+<style>
+  :root{
+    --bg:#0f1724; --card:#0b1220; --muted:#9aa7b2; --accent:#6ee7b7;
+    --danger:#ff7b7b;
+  }
+  *{box-sizing:border-box;font-family:Inter,system-ui,Arial,Helvetica,sans-serif}
+  body{margin:0;background:linear-gradient(180deg,#071021 0%, #0f1724 100%);color:#e6eef6}
+  .wrap{max-width:1100px;margin:24px auto;padding:18px}
+  header{display:flex;gap:16px;align-items:center;justify-content:space-between}
+  h1{margin:0;font-size:20px}
+  .controls{display:flex;gap:8px;flex-wrap:wrap}
+  button, select, input, textarea{background:var(--card);border:1px solid rgba(255,255,255,0.04);color:inherit;padding:8px;border-radius:8px}
+  button{cursor:pointer}
+  .grid{display:grid;grid-template-columns:1fr 380px;gap:16px;margin-top:16px}
+  .panel{background:linear-gradient(180deg,rgba(255,255,255,0.02),transparent);padding:12px;border-radius:12px}
+  .small{font-size:13px;color:var(--muted)}
+  .subject-list{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  .subject-chip{padding:6px 10px;border-radius:999px;background:rgba(255,255,255,0.03);cursor:pointer}
+  .timetable{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:10px}
+  .tt-cell{min-height:60px;border-radius:8px;padding:6px;background:rgba(255,255,255,0.02);font-size:13px}
+  .assignments{margin-top:10px;display:grid;gap:8px}
+  .task{display:flex;justify-content:space-between;gap:8px;padding:10px;border-radius:8px;background:rgba(255,255,255,0.02);align-items:center}
+  .due{font-size:12px;color:var(--muted)}
+  .danger{color:var(--danger);font-weight:700}
+  .note-area{width:100%;min-height:100px;margin-top:8px}
+  footer{margin-top:16px;font-size:13px;color:var(--muted);text-align:center}
+  .row{display:flex;gap:8px;align-items:center}
+  .grade-list{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+  .btn-danger{background:linear-gradient(180deg,#3b0f0f,#2a0a0a)}
+  .muted-btn{background:transparent;border:1px dashed rgba(255,255,255,0.04)}
+  .badge{background:rgba(0,0,0,0.3);padding:6px 8px;border-radius:8px;font-size:13px}
+  @media(max-width:880px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Okul Asistanın — Ders & Ödev Takip</h1>
+    <div class="controls">
+      <button id="requestNotif">Bildirim İzni</button>
+      <button id="exportBtn">Export JSON</button>
+      <button id="importBtn">Import JSON</button>
+      <input id="importFile" type="file" accept="application/json" style="display:none"/>
+      <button id="clearAll" class="btn-danger">Tüm Veriyi Sil</button>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div>
+      <div class="panel">
+        <div class="row" style="justify-content:space-between">
+          <div>
+            <div class="small">Ders Ekle</div>
+            <div style="display:flex;gap:8px;margin-top:8px">
+              <input id="subjectName" placeholder="Ders adı (ör: Matematik)"/>
+              <button id="addSubject">Ekle</button>
+            </div>
+          </div>
+          <div style="max-width:220px">
+            <div class="small">Dersi Programa Ekle</div>
+            <div style="display:flex;gap:6px;margin-top:8px">
+              <select id="subSelect"><option value="">— ders seç —</option></select>
+              <select id="daySelect">
+                <option value="Pazartesi">Pazartesi</option>
+                <option value="Salı">Salı</option>
+                <option value="Çarşamba">Çarşamba</option>
+                <option value="Perşembe">Perşembe</option>
+                <option value="Cuma">Cuma</option>
+                <option value="Cumartesi">Cumartesi</option>
+              </select>
+              <input id="timeInput" placeholder="10:00"/>
+              <button id="addToTT">Ekle</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="small" style="margin-top:12px">Kayıtlı Dersler</div>
+        <div class="subject-list" id="subjectList"></div>
+
+        <hr style="border:none;border-top:1px solid rgba(255,255,255,0.03);margin:12px 0"/>
+
+        <div class="small">Ödev / Görev Ekle</div>
+        <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+          <select id="taskSubject"><option value="">— ders seç —</option></select>
+          <input id="taskTitle" placeholder="Ödev başlığı"/>
+          <input id="taskDue" type="date"/>
+          <button id="addTask">Ekle</button>
+        </div>
+
+        <div class="small" style="margin-top:12px">NOTLAR</div>
+        <textarea id="notes" class="note-area" placeholder="Ders notlarını buraya yaz..."></textarea>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button id="saveNotes">Notları Kaydet</button>
+          <button id="clearNotes" class="muted-btn">Temizle</button>
+        </div>
+
+      </div>
+
+      <div class="panel" style="margin-top:12px">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div>
+            <div class="small">Haftalık Ders Programı</div>
+          </div>
+          <div class="small badge" id="todayBadge"></div>
+        </div>
+        <div class="timetable" id="timetable" style="margin-top:8px">
+          <!-- 6 columns: header + 5 gün -->
+        </div>
+      </div>
+
+    </div>
+
+    <div>
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div>
+            <div class="small">Ödevler / Görevler</div>
+            <div class="small" id="taskCount"></div>
+          </div>
+          <div><input id="searchTasks" placeholder="Ara..."/></div>
+        </div>
+
+        <div class="assignments" id="assignList"></div>
+      </div>
+
+      <div class="panel" style="margin-top:12px">
+        <div class="small">Not Ortalaması Hesapla</div>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <select id="gradeSubject"><option value="">— ders seç —</option></select>
+          <input id="gradeValue" placeholder="Not (0-100)" type="number" min="0" max="100"/>
+          <input id="gradeWeight" placeholder="Ağırlık (örn 0.4)" type="number" step="0.01" min="0" max="1"/>
+          <button id="addGrade">Ekle</button>
+        </div>
+        <div class="grade-list" id="gradeList"></div>
+        <div style="margin-top:8px">
+          <div class="small">Hesaplanan Ortalama: <span id="avgDisplay">—</span></div>
+        </div>
+      </div>
+
+    </div>
+
+  </div>
+
+  <footer>Basit, hızlı, işe yarar. İstemiyorsan kapatıp ders çalış. 👀</footer>
+</div>
+
+<script>
+/* Minimal veri modeli: subjects[], timetable: [{sub,day,time}], tasks[], notes string, grades: [{sub,val,wt}] 
+   localStorage key: school_assistant_v1
+*/
+const STORAGE_KEY = 'school_assistant_v1';
+
+let state = {
+  subjects: [],
+  timetable: [],
+  tasks: [],
+  notes: '',
+  grades: []
+};
+
+function saveState(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); renderAll(); }
+function loadState(){ const s = localStorage.getItem(STORAGE_KEY); if(s) state = JSON.parse(s); renderAll(); }
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
+
+/* --- UI refs --- */
+const subjectList = document.getElementById('subjectList');
+const subSelect = document.getElementById('subSelect');
+const taskSubject = document.getElementById('taskSubject');
+const timetable = document.getElementById('timetable');
+const assignList = document.getElementById('assignList');
+const notesArea = document.getElementById('notes');
+const taskCount = document.getElementById('taskCount');
+const gradeSubject = document.getElementById('gradeSubject');
+const gradeList = document.getElementById('gradeList');
+const avgDisplay = document.getElementById('avgDisplay');
+const todayBadge = document.getElementById('todayBadge');
+
+/* Setup events */
+document.getElementById('addSubject').addEventListener('click', ()=>{
+  const name = document.getElementById('subjectName').value.trim();
+  if(!name) return alert('Ders adı gir.');
+  state.subjects.push({id:uid(),name});
+  document.getElementById('subjectName').value='';
+  saveState();
+});
+
+document.getElementById('addToTT').addEventListener('click', ()=>{
+  const sid = subSelect.value; const day = document.getElementById('daySelect').value; const time = document.getElementById('timeInput').value;
+  if(!sid||!day||!time) return alert('ders, gün ve saat seç.');
+  state.timetable.push({id:uid(),sub:sid,day,time});
+  saveState();
+});
+
+document.getElementById('addTask').addEventListener('click', ()=>{
+  const sub = taskSubject.value; const title = document.getElementById('taskTitle').value.trim(); const due = document.getElementById('taskDue').value;
+  if(!sub||!title||!due) return alert('ders, başlık ve tarih gerekli.');
+  state.tasks.push({id:uid(),sub,title,due,done:false});
+  document.getElementById('taskTitle').value=''; document.getElementById('taskDue').value='';
+  saveState();
+});
+
+document.getElementById('saveNotes').addEventListener('click', ()=>{ state.notes = notesArea.value; saveState(); });
+document.getElementById('clearNotes').addEventListener('click', ()=>{ notesArea.value=''; state.notes=''; saveState(); });
+
+document.getElementById('exportBtn').addEventListener('click', ()=>{
+  const blob = new Blob([JSON.stringify(state, null, 2)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'okul-backup.json';
+  a.click();
+});
+
+document.getElementById('importBtn').addEventListener('click', ()=>document.getElementById('importFile').click());
+document.getElementById('importFile').addEventListener('change', (e)=>{
+  const f = e.target.files[0]; if(!f) return;
+  const reader = new FileReader();
+  reader.onload = ()=>{ try{ state = JSON.parse(reader.result); saveState(); alert('İçerik yüklendi.'); }catch(err){ alert('Hatalı JSON.'); } };
+  reader.readAsText(f);
+});
+
+document.getElementById('clearAll').addEventListener('click', ()=>{
+  if(!confirm('Tüm veriyi silmek istediğine emin misin?')) return;
+  state = {subjects:[],timetable:[],tasks:[],notes:'',grades:[]}; saveState();
+});
+
+document.getElementById('searchTasks').addEventListener('input', renderTasks);
+
+/* grades */
+document.getElementById('addGrade').addEventListener('click', ()=>{
+  const sub = gradeSubject.value; const val = parseFloat(document.getElementById('gradeValue').value); const wt = parseFloat(document.getElementById('gradeWeight').value);
+  if(!sub || isNaN(val) || isNaN(wt)) return alert('Ders, not ve ağırlık gir.');
+  state.grades.push({id:uid(),sub,val,wt});
+  document.getElementById('gradeValue').value=''; document.getElementById('gradeWeight').value='';
+  saveState();
+});
+
+/* Notifications */
+document.getElementById('requestNotif').addEventListener('click', async ()=>{
+  if(!('Notification' in window)){ alert('Tarayıcın bildirimleri desteklemiyor.'); return; }
+  const p = await Notification.requestPermission();
+  alert('Bildirim izni: ' + p);
+});
+
+/* Renderers */
+function renderAll(){
+  renderSubjects();
+  renderTimetable();
+  renderTasks();
+  renderNotes();
+  renderGrades();
+  updateTodayBadge();
+}
+
+function renderSubjects(){
+  subjectList.innerHTML=''; subSelect.innerHTML='<option value="">— ders seç —</option>'; taskSubject.innerHTML='<option value="">— ders seç —</option>'; gradeSubject.innerHTML='<option value="">— ders seç —</option>';
+  state.subjects.forEach(s=>{
+    const chip = document.createElement('div'); chip.className='subject-chip'; chip.textContent = s.name;
+    const del = document.createElement('button'); del.textContent='x'; del.style.marginLeft='8px'; del.addEventListener('click', ()=>{
+      if(!confirm('Dersi silmek istediğine emin misin? (İlgili ödevler/puanlar silinmez, manuel temizle)')) return;
+      state.subjects = state.subjects.filter(x=>x.id!==s.id);
+      state.timetable = state.timetable.filter(t=>t.sub!==s.id);
+      state.tasks = state.tasks.map(t=> t.sub===s.id ? {...t,sub:''} : t);
+      state.grades = state.grades.filter(g=>g.sub!==s.id);
+      saveState();
+    });
+    chip.appendChild(del);
+    subjectList.appendChild(chip);
+
+    const opt = document.createElement('option'); opt.value = s.id; opt.textContent = s.name;
+    subSelect.appendChild(opt.cloneNode(true));
+    taskSubject.appendChild(opt.cloneNode(true));
+    gradeSubject.appendChild(opt.cloneNode(true));
+  });
+}
+
+function renderTimetable(){
+  const days = ['','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'];
+  timetable.innerHTML='';
+  // header
+  const headerRow = ['Saat','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'];
+  // we will show 6 columns (1..6) as per CSS; but header single row items
+  headerRow.slice(1).forEach(h=>{
+    const el = document.createElement('div'); el.className='tt-cell'; el.style.fontWeight='700'; el.textContent=h; timetable.appendChild(el);
+  });
+
+  // simple show timetable entries grouped by day (time sorted)
+  // we'll show 6 cells (for 6 day columns)
+  const daysToShow = ['Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'];
+  daysToShow.forEach(day=>{
+    const cell = document.createElement('div'); cell.className='tt-cell';
+    const list = state.timetable.filter(t=>t.day===day).sort((a,b)=> a.time.localeCompare(b.time));
+    if(list.length===0){ cell.innerHTML = '<div class="small">—</div>'; }
+    else{
+      list.forEach(l=>{
+        const s = state.subjects.find(x=>x.id===l.sub);
+        const name = s ? s.name : '(silinmiş ders)';
+        const row = document.createElement('div'); row.style.display='flex'; row.style.justifyContent='space-between'; row.style.alignItems='center';
+        const left = document.createElement('div'); left.innerHTML = `<div style="font-weight:700">${name}</div><div class="small">${l.time}</div>`;
+        const rem = document.createElement('button'); rem.textContent='sil'; rem.className='muted-btn'; rem.addEventListener('click', ()=>{ state.timetable = state.timetable.filter(x=>x.id!==l.id); saveState(); });
+        row.appendChild(left); row.appendChild(rem);
+        cell.appendChild(row);
+      });
+    }
+    timetable.appendChild(cell);
+  });
+}
+
+function renderTasks(){
+  const q = document.getElementById('searchTasks').value.trim().toLowerCase();
+  assignList.innerHTML=''; 
+  const filtered = state.tasks.filter(t=>{
+    if(q==='') return true;
+    return (t.title + ' ' + (state.subjects.find(s=>s.id===t.sub)?.name||'') + ' ' + (t.due||'')).toLowerCase().includes(q);
+  }).sort((a,b)=> a.due.localeCompare(b.due));
+  taskCount.textContent = filtered.length + ' adet görev';
+  filtered.forEach(t=>{
+    const el = document.createElement('div'); el.className='task';
+    const left = document.createElement('div');
+    const name = state.subjects.find(s=>s.id===t.sub)?.name || (t.sub? '(silinmiş ders)':'Genel');
+    left.innerHTML = `<div style="font-weight:700">${t.title}</div><div class="small">${name}</div>`;
+    const right = document.createElement('div');
+    const due = document.createElement('div'); 
+    const daysLeft = calcDaysLeft(t.due);
+    due.innerHTML = `<div class="due ${daysLeft<=1? 'danger':''}">Son: ${t.due} (${daysLeft} gün)</div>`;
+    right.appendChild(due);
+    const doneBtn = document.createElement('button'); doneBtn.textContent = t.done ? 'Geri al' : 'Tamamlandı'; doneBtn.addEventListener('click', ()=>{
+      t.done = !t.done; saveState();
+      if(Notification.permission==='granted' && t.done){ new Notification('Görev tamamlandı', {body: t.title}); }
+    });
+    const delBtn = document.createElement('button'); delBtn.textContent='Sil'; delBtn.className='muted-btn'; delBtn.addEventListener('click', ()=>{ state.tasks = state.tasks.filter(x=>x.id!==t.id); saveState(); });
+    right.appendChild(doneBtn); right.appendChild(delBtn);
+    if(t.done){ el.style.opacity=0.6; el.style.textDecoration='line-through'; }
+    el.appendChild(left); el.appendChild(right);
+    assignList.appendChild(el);
+  });
+}
+
+function calcDaysLeft(d){
+  const now = new Date(); const due = new Date(d + 'T23:59:59'); const diff = Math.ceil((due - now)/(1000*60*60*24));
+  return diff;
+}
+
+function renderNotes(){ notesArea.value = state.notes || ''; }
+
+function renderGrades(){
+  gradeList.innerHTML=''; 
+  state.grades.forEach(g=>{
+    const el = document.createElement('div'); el.style.display='flex'; el.style.justifyContent='space-between'; el.style.alignItems='center';
+    const name = state.subjects.find(s=>s.id===g.sub)?.name || '(silinmiş ders)';
+    el.innerHTML = `<div>${name}: ${g.val} × ${g.wt}</div>`;
+    const del = document.createElement('button'); del.textContent='Sil'; del.className='muted-btn'; del.addEventListener('click', ()=>{ state.grades = state.grades.filter(x=>x.id!==g.id); saveState(); });
+    el.appendChild(del);
+    gradeList.appendChild(el);
+  });
+  // compute averages per subject overall weighted
+  const grouped = {};
+  state.grades.forEach(g=>{
+    if(!grouped[g.sub]) grouped[g.sub] = {sum:0,wt:0};
+    grouped[g.sub].sum += g.val * g.wt; grouped[g.sub].wt += g.wt;
+  });
+  let lines = [];
+  for(const sub in grouped){
+    const d = grouped[sub];
+    const avg = d.wt>0 ? (d.sum / d.wt).toFixed(2) : '—';
+    const name = state.subjects.find(x=>x.id===sub)?.name || '(silinmiş)';
+    lines.push(`${name}: ${avg}`);
+  }
+  avgDisplay.textContent = lines.join(' • ') || '—';
+}
+
+function updateTodayBadge(){
+  const dnames = ['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'];
+  const now = new Date();
+  todayBadge.textContent = dnames[now.getDay()];
+}
+
+/* initial load */
+loadState();
+
+/* helper: check for due soon and notify once when opening */
+(function notifySoon(){
+  if(Notification && Notification.permission==='granted'){
+    const soon = state.tasks.filter(t=> !t.done && calcDaysLeft(t.due) <= 1);
+    if(soon.length) new Notification('Yakında son tarihler var', {body: soon.map(s=>s.title).slice(0,5).join(', ')});
+  }
+})();
+</script>
+</body>
+</html>
